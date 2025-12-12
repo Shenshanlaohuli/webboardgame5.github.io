@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sea Shells - Smart AI</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --board-bg: #87CEEB;
+            --c-blue: #2196F3;
+            --c-yellow: #FFC107;
+            --c-pink: #FF69B4;
+            --c-purple: #9C27B0;
+            --c-orange: #FF9800;
+            --c-green: #4CAF50;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg-color);
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            text-align: center;
+        }
+
+        /* --- 1. 电脑区域 --- */
+        #opponents-area {
+            height: 20vh;
+            background: #e3f2fd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: auto;
+            padding: 5px;
+            border-bottom: 1px solid #ccc;
+        }
+
+        .opponent-card {
+            display: inline-flex;
+            flex-direction: column;
+            background: white;
+            border: 1px solid #bbb;
+            border-radius: 8px;
+            margin: 0 4px;
+            padding: 4px;
+            width: 100px;
+            height: 92%;
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .mini-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(7, 1fr);
+            gap: 1px;
+            background: #eee;
+            aspect-ratio: 1;
+            width: 100%;
+            border: 1px solid #ddd;
+            margin: auto;
+        }
+        .mini-cell { background: #fff; width: 100%; height: 100%; }
+        /* 电脑区域物品样式 */
+        .mini-cell .token-icon { font-size: 9px; }
+
+        /* --- 2. 主棋盘 --- */
+        #main-board-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: var(--board-bg);
+            position: relative;
+            padding: 5px;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px;
+            width: 92vw;
+            height: 92vw;
+            max-width: 45vh;
+            max-height: 45vh;
+            background: rgba(255,255,255,0.4);
+            border-radius: 10px;
+            padding: 4px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .cell {
+            background: rgba(255,255,255,0.9);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.15);
+            overflow: hidden; 
+        }
+
+        .cell.highlight {
+            background: #fffDE7;
+            border: 2px solid #FF9800;
+            z-index: 5;
+        }
+
+        /* --- 物品 Token --- */
+        .token {
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            line-height: 1;
+        }
+        
+        .token-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(1px 1px 0px rgba(0,0,0,0.1));
+        }
+
+        .cell .token-icon { font-size: clamp(24px, 8vw, 40px); }
+        .p-cell .token-icon { font-size: clamp(10px, 3.5vw, 16px); }
+        
+        /* 形状 */
+        .shape-0::after { content: "●"; font-size: 1.25em; } 
+        .shape-1::after { content: "■"; font-size: 0.9em; } 
+        .shape-2::after { content: "▲"; font-size: 0.9em; } 
+        .shape-3::after { content: "✚"; font-weight: 900; } 
+        .shape-4::after { content: "⬟"; font-size: 0.9em; } 
+        .shape-5::after { content: "◆"; } 
+        .shape-6::after { content: "♥"; font-size: 1.1em; } /* 爱心 */
+
+        /* 颜色 */
+        .c-0 { color: #aaa; text-shadow: 0 0 1px #000; }
+        .c-1 { color: var(--c-blue); }
+        .c-2 { color: var(--c-yellow); text-shadow: 0 0 1px #888; }
+        .c-3 { color: var(--c-pink); }
+        .c-4 { color: var(--c-purple); }
+        .c-5 { color: var(--c-orange); }
+        .c-6 { color: var(--c-green); }
+
+        /* 化石 */
+        .fossil-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 0.8;
+        }
+        .fossil-icon {
+            font-size: clamp(20px, 7vw, 32px);
+            filter: grayscale(100%);
+        }
+        .fossil-text {
+            font-size: clamp(14px, 4vw, 18px);
+            font-weight: 900;
+            color: #333;
+            text-shadow: 2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 1px 1px 0 #fff;
+        }
+
+        /* 海星与瓶子 */
+        .starfish::after { 
+            content: "海星"; 
+            font-size: 0.5em; 
+            font-weight: 900;
+            color: #FF5722;
+            text-shadow: 2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 1px 1px 0 #fff;
+        }
+        
+        .bottle::after { content: "🍾"; }
+        .bucket::after { content: "🪣"; font-size: 1.2em; filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3)); }
+
+        /* --- 3. 玩家区域 --- */
+        #player-area {
+            height: 25vh;
+            background: #fff;
+            border-top: 2px solid #ddd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 5px;
+        }
+
+        #player-grid-wrapper {
+            height: 90%;
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-right: 15px;
+        }
+
+        #player-collection {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(7, 1fr);
+            gap: 1px;
+            background: #bbb;
+            width: 100%; height: 100%;
+            border: 1px solid #888;
+        }
+
+        .p-cell { 
+            background: #fff; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        #player-stats {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: left;
+            font-size: 13px;
+            line-height: 1.8;
+            min-width: 130px; 
+        }
+        
+        .bottle-stats {
+            color: #4CAF50; 
+            font-weight:bold;
+            background: #e8f5e9;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+
+        /* --- 操作栏 --- */
+        #action-bar {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.95);
+            padding: 8px 15px;
+            border-radius: 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            display: none;
+            gap: 10px;
+            z-index: 100;
+            align-items: center;
+            width: auto;
+            min-width: 200px;
+            justify-content: center;
+        }
+
+        .action-btn {
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+        
+        .btn-end { background: #f44336; color: white; }
+        .btn-bottle { background: #4CAF50; color: white; }
+        .btn-bottle:disabled { background: #ccc; color: #666; cursor: not-allowed; }
+        .action-btn:active { transform: scale(0.95); }
+
+        /* --- 覆盖层 --- */
+        #start-screen {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 300;
+            background: rgba(0,0,0,0.9);
+            color: white;
+        }
+
+        #score-screen { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7); 
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .score-panel {
+            background: white;
+            color: black;
+            width: 90%;
+            max-width: 400px;
+            max-height: 80%;
+            overflow-y: auto;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        .big-btn {
+            background: #2196F3; color: white; border: none;
+            padding: 15px 30px; margin: 10px; border-radius: 8px; font-size: 18px;
+        }
+
+        #turn-msg {
+            background: rgba(255,255,255,0.85);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: inline-block;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 开始界面 -->
+    <div id="start-screen">
+        <h1 style="font-size:3em;">Sea Shells</h1>
+        <p>收集贝壳，每种形状或颜色最多者加3分，第2多者加1分，打平的最多者都会获得2分，第二多则0分。海星每个1分，成套化石的头+尾=3分</p>
+        <div style="margin-top:30px;">
+            <button class="big-btn" onclick="startGame(2)">2 人</button>
+            <button class="big-btn" onclick="startGame(3)">3 人</button>
+            <br>
+            <button class="big-btn" onclick="startGame(4)">4 人</button>
+            <button class="big-btn" onclick="startGame(5)">5 人</button>
+        </div>
+    </div>
+
+    <!-- 游戏主界面 -->
+    <div id="game-ui" style="display:none; height:100%; width:100%; flex-direction:column;">
+        
+        <!-- 电脑区 -->
+        <div id="opponents-area"></div>
+
+        <!-- 主棋盘区 -->
+        <div id="main-board-wrapper">
+            <div id="turn-msg">准备开始...</div>
+            <div id="grid"></div>
+            
+            <!-- 操作栏 -->
+            <div id="action-bar">
+                <button class="action-btn btn-end" onclick="confirmEndTurn()">结束回合</button>
+                <button id="btn-use-bottle" class="action-btn btn-bottle" onclick="triggerBottle()">
+                    🍾 用瓶子
+                </button>
+            </div>
+        </div>
+
+        <!-- 玩家区 -->
+        <div id="player-area">
+            <div id="player-grid-wrapper">
+                <div style="font-size:10px; margin-bottom:2px; font-weight:bold;">你的收藏</div>
+                <div id="player-collection"></div>
+            </div>
+            <div id="player-stats">
+                <div>🃏 秘密: <span id="secret-cards"></span></div>
+                <div>🦴 头: <span id="p-head">0</span> | 尾: <span id="p-tail">0</span></div>
+                <div>海星: <span id="p-star">0</span></div>
+                <!-- 瓶子分开显示 -->
+                <div class="bottle-stats">
+                    🍾 可用: <span id="p-bottle-usable">0</span>
+                    <span style="font-size:11px; color:#555; margin-left:3px;">(新: <span id="p-bottle-new" style="color:#d32f2f">0</span>)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结算界面 -->
+    <div id="score-screen">
+        <div class="score-panel">
+            <h2>游戏结束</h2>
+            <div id="score-content"></div>
+            <div style="margin-top:20px;">
+                <button class="big-btn" onclick="location.reload()">再玩一次</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const COLORS = ['白', '蓝', '黄', '粉', '紫', '橙', '绿'];
+        // 形状 6 = 爱心
+        const SHAPES = ['●', '■', '▲', '✚', '⬟', '◆', '♥'];
+        const TYPES = { SHELL:0, HEAD:1, TAIL:2, STAR:3, BOTTLE:4, BUCKET:5, EMPTY:6 };
+
+        let playerCount = 0;
+        let players = [];
+        let board = [];
+        let bucket = { r: -1, c: -1 };
+        let sunToken = { s: 0, c: 0 };
+        let curPlayer = 0;
+        let isHumanTurn = false;
+
+        function startGame(n) {
+            playerCount = n;
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'flex';
+            
+            players = [];
+            for(let i=0; i<n; i++) {
+                players.push({
+                    id: i, isHuman: i===0,
+                    grid: Array(7).fill().map(()=>Array(7).fill(0)),
+                    head: 0, tail: 0, star: 0, 
+                    bottle: 0,      // 可用的瓶子
+                    newBottles: 0,  // 本轮刚获得，尚未归档的瓶子
+                    cards: []
+                });
+            }
+
+            let deck = [];
+            for(let c=0; c<7; c++) for(let s=0; s<7; s++) deck.push({t: TYPES.SHELL, c, s});
+            for(let i=0; i<3; i++) deck.push({t: TYPES.HEAD});
+            for(let i=0; i<3; i++) deck.push({t: TYPES.TAIL});
+            for(let i=0; i<5; i++) deck.push({t: TYPES.STAR});
+            for(let i=0; i<4; i++) deck.push({t: TYPES.BOTTLE});
+            deck.sort(()=>Math.random()-0.5);
+
+            board = [];
+            let idx = 0;
+            for(let r=0; r<8; r++) {
+                let row = [];
+                for(let c=0; c<8; c++) row.push(deck[idx++]);
+                board.push(row);
+            }
+
+            let sunS = Math.floor(Math.random()*7);
+            let sunC = Math.floor(Math.random()*7);
+            sunToken = {s: sunS, c: sunC};
+            
+            let placed = false;
+            for(let r=0; r<8; r++) {
+                for(let c=0; c<8; c++) {
+                    if(board[r][c].t === TYPES.SHELL && board[r][c].c === sunC && board[r][c].s === sunS) {
+                        board[r][c] = {t: TYPES.BUCKET};
+                        bucket = {r, c};
+                        placed = true; break;
+                    }
+                }
+                if(placed) break;
+            }
+            if(!placed) {
+                for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+                    if(board[r][c].t === TYPES.SHELL) {
+                        sunToken = {s: board[r][c].s, c: board[r][c].c};
+                        board[r][c] = {t: TYPES.BUCKET};
+                        bucket = {r, c};
+                        placed = true; break;
+                    }
+                }
+            }
+
+            players.forEach(p => {
+                let count = (n===2) ? 2 : 1;
+                for(let k=0; k<count; k++) {
+                    p.cards.push({type:'shape', val: Math.floor(Math.random()*7)});
+                    p.cards.push({type:'color', val: Math.floor(Math.random()*7)});
+                }
+            });
+
+            curPlayer = Math.floor(Math.random() * n);
+            updateUI();
+            nextTurn();
+        }
+
+        function updateUI() {
+            renderBoard();
+            renderPlayerArea();
+            renderOpponents();
+        }
+
+        function renderBoard() {
+            const el = document.getElementById('grid');
+            el.innerHTML = '';
+            for(let r=0; r<8; r++) {
+                for(let c=0; c<8; c++) {
+                    let d = document.createElement('div');
+                    d.className = 'cell';
+                    let item = board[r][c];
+                    
+                    if(isHumanTurn && isValid(r, c)) {
+                        d.classList.add('highlight');
+                        d.onclick = () => onHumanMove(r, c);
+                    }
+
+                    if(item.t !== TYPES.EMPTY) {
+                        let tk = document.createElement('div');
+                        tk.className = 'token';
+                        
+                        if(item.t === TYPES.SHELL) {
+                            tk.innerHTML = `<span class="token-icon c-${item.c} shape-${item.s}"></span>`;
+                        } 
+                        else if(item.t === TYPES.HEAD) {
+                            tk.innerHTML = `<div class="fossil-wrapper"><span class="fossil-icon">🦴</span><span class="fossil-text">头</span></div>`;
+                        }
+                        else if(item.t === TYPES.TAIL) {
+                            tk.innerHTML = `<div class="fossil-wrapper"><span class="fossil-icon">🦴</span><span class="fossil-text">尾</span></div>`;
+                        }
+                        else if(item.t === TYPES.STAR) {
+                            tk.innerHTML = `<span class="token-icon starfish"></span>`;
+                        }
+                        else if(item.t === TYPES.BOTTLE) {
+                            tk.innerHTML = `<span class="token-icon bottle"></span>`;
+                        }
+                        else if(item.t === TYPES.BUCKET) {
+                            tk.innerHTML = `<span class="token-icon bucket"></span>`;
+                        }
+                        d.appendChild(tk);
+                    }
+                    el.appendChild(d);
+                }
+            }
+        }
+
+        function renderPlayerArea() {
+            const p = players[0];
+            const gridEl = document.getElementById('player-collection');
+            gridEl.innerHTML = '';
+            for(let r=0; r<7; r++) {
+                for(let c=0; c<7; c++) {
+                    let d = document.createElement('div');
+                    d.className = 'p-cell';
+                    if(p.grid[r][c] > 0) {
+                        d.innerHTML = `<span class="token-icon shape-${r} c-${c}"></span>`;
+                    }
+                    gridEl.appendChild(d);
+                }
+            }
+            let cardTxt = p.cards.map(x => x.type==='color'?COLORS[x.val]:SHAPES[x.val]).join(',');
+            document.getElementById('secret-cards').innerText = cardTxt;
+            document.getElementById('p-head').innerText = p.head;
+            document.getElementById('p-tail').innerText = p.tail;
+            document.getElementById('p-star').innerText = p.star;
+            // 更新瓶子显示：分为可用和新
+            document.getElementById('p-bottle-usable').innerText = p.bottle;
+            document.getElementById('p-bottle-new').innerText = p.newBottles;
+        }
+
+        function renderOpponents() {
+            const area = document.getElementById('opponents-area');
+            area.innerHTML = '';
+            players.forEach(p => {
+                if(p.isHuman) return;
+                let card = document.createElement('div');
+                card.className = 'opponent-card';
+                if(curPlayer === p.id) card.style.border = "2px solid #FF9800";
+
+                let gridHtml = '<div class="mini-grid">';
+                for(let r=0; r<7; r++) for(let c=0; c<7; c++) {
+                    let inner = '';
+                    if(p.grid[r][c] > 0) {
+                        inner = `<span class="token-icon shape-${r} c-${c}"></span>`;
+                    }
+                    gridHtml += `<div class="mini-cell">${inner}</div>`;
+                }
+                gridHtml += '</div>';
+
+                // 电脑显示总瓶子数
+                let totalBottles = p.bottle + p.newBottles;
+                card.innerHTML = `
+                    <div style="font-size:10px;font-weight:bold;margin-bottom:2px;">电脑 ${p.id}</div>
+                    ${gridHtml}
+                    <div style="font-size:9px; margin-top:2px;">🐚${countShells(p)} 头:${p.head} 尾:${p.tail} 🍾${totalBottles}</div>
+                `;
+                area.appendChild(card);
+            });
+        }
+        function countShells(p) { return p.grid.reduce((acc, row) => acc + row.reduce((a,b)=>a+b,0), 0); }
+
+        function isValid(r, c) {
+            if(board[r][c].t === TYPES.EMPTY || board[r][c].t === TYPES.BUCKET) return false;
+            return (r === bucket.r || c === bucket.c);
+        }
+
+        function checkOver() {
+            for(let c=0; c<8; c++) if(c!==bucket.c && board[bucket.r][c].t!==TYPES.EMPTY) return false;
+            for(let r=0; r<8; r++) if(r!==bucket.r && board[r][bucket.c].t!==TYPES.EMPTY) return false;
+            return true;
+        }
+
+        function nextTurn() {
+            if(checkOver()) { endGame(); return; }
+            updateUI();
+            
+            document.getElementById('action-bar').style.display = 'none';
+
+            let p = players[curPlayer];
+            let msg = document.getElementById('turn-msg');
+            
+            if(p.isHuman) {
+                isHumanTurn = true;
+                msg.innerText = "轮到你了";
+                msg.style.color = "#2196F3";
+                renderBoard();
+            } else {
+                isHumanTurn = false;
+                msg.innerText = `电脑 ${p.id} 思考中...`;
+                msg.style.color = "#555";
+                setTimeout(() => aiMove(p), 800);
+            }
+        }
+
+        function onHumanMove(r, c) {
+            if(!isHumanTurn || !isValid(r, c)) return;
+            isHumanTurn = false; 
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(el => el.classList.remove('highlight'));
+            executeMove(players[0], r, c);
+        }
+
+        function executeMove(p, r, c) {
+            let item = board[r][c];
+            
+            if(item.t === TYPES.SHELL) p.grid[item.s][item.c]++;
+            else if(item.t === TYPES.HEAD) p.head++;
+            else if(item.t === TYPES.TAIL) p.tail++;
+            else if(item.t === TYPES.STAR) p.star++;
+            else if(item.t === TYPES.BOTTLE) p.newBottles++; // 放入新库存
+
+            board[bucket.r][bucket.c] = {t: TYPES.EMPTY};
+            board[r][c] = {t: TYPES.BUCKET};
+            bucket = {r, c};
+
+            updateUI();
+
+            if(p.isHuman) {
+                showTurnControls(p);
+            } else {
+                // AI 瓶子逻辑
+                if (p.bottle > 0) {
+                     // 简单AI：如果有瓶子就用
+                     const msg = document.getElementById('turn-msg');
+                     msg.innerText = `电脑 ${p.id} 使用瓶子!`;
+                     msg.style.color = "#4CAF50";
+                     
+                     setTimeout(() => {
+                         p.bottle--;
+                         updateUI();
+                         aiMove(p); // 连动
+                     }, 1000);
+                } else {
+                    endTurn();
+                }
+            }
+        }
+
+        function showTurnControls(p) {
+            const bar = document.getElementById('action-bar');
+            const btnBottle = document.getElementById('btn-use-bottle');
+            
+            bar.style.display = 'flex';
+            
+            // 只有旧库存里的瓶子可用
+            if(p.bottle > 0) {
+                btnBottle.disabled = false;
+                btnBottle.innerHTML = `🍾 用瓶子 (${p.bottle})`;
+            } else {
+                btnBottle.disabled = true;
+                btnBottle.innerHTML = `🍾 无可用`;
+            }
+        }
+
+        function confirmEndTurn() {
+            document.getElementById('action-bar').style.display = 'none';
+            endTurn();
+        }
+
+        function triggerBottle() {
+            let p = players[0];
+            p.bottle--; // 消耗一个可用瓶子
+            
+            document.getElementById('action-bar').style.display = 'none';
+            renderPlayerArea();
+            
+            let msg = document.getElementById('turn-msg');
+            msg.innerText = "额外回合！再次行动";
+            msg.style.color = "#4CAF50";
+            
+            isHumanTurn = true;
+            renderBoard(); 
+        }
+
+        function endTurn() {
+            // 结算新瓶子到可用瓶子
+            let p = players[curPlayer];
+            p.bottle += p.newBottles;
+            p.newBottles = 0;
+
+            curPlayer = (curPlayer + 1) % playerCount;
+            nextTurn();
+        }
+
+        function aiMove(bot) {
+            let moves = [];
+            for(let r=0; r<8; r++) if(isValid(r, bucket.c)) moves.push({r, c:bucket.c});
+            for(let c=0; c<8; c++) if(isValid(bucket.r, c)) moves.push({r:bucket.r, c});
+            
+            if(moves.length === 0) { endGame(); return; }
+            
+            let best = moves[0];
+            let priority = false;
+            for(let m of moves) {
+                let t = board[m.r][m.c].t;
+                if(t === TYPES.STAR || t === TYPES.BOTTLE) { best = m; priority = true; break; }
+            }
+            if(!priority) best = moves[Math.floor(Math.random()*moves.length)];
+            
+            executeMove(bot, best.r, best.c);
+        }
+
+        function endGame() {
+            document.getElementById('score-screen').style.display = 'flex';
+            let html = `<div style="text-align:center; margin-bottom:15px; padding:10px; background:#f0f0f0; border-radius:8px;">
+                太阳指示物<br>
+                <span style="font-size:30px; color:${['#ccc','#2196F3','#FFC107','#FF69B4','#9C27B0','#FF9800','#4CAF50'][sunToken.c]}">${SHAPES[sunToken.s]}</span>
+            </div>`;
+            
+            html += `<table border="1" style="width:100%; border-collapse:collapse; margin:auto;">
+                <tr style="background:#eee;"><th>项目</th>${players.map(p=>`<th>${p.isHuman?'你':p.id}</th>`).join('')}</tr>`;
+
+            let scores = players.map(()=>0);
+            
+            for(let s=0; s<7; s++) scoreCat(scores, s, 'shape');
+            for(let c=0; c<7; c++) scoreCat(scores, c, 'color');
+            html += `<tr><td>贝壳</td>${scores.map(s=>`<td>${s}</td>`).join('')}</tr>`;
+            
+            let foss = players.map(p=>Math.min(p.head, p.tail)*3);
+            let stars = players.map(p=>p.star);
+            
+            html += `<tr><td>化石</td>${foss.map(s=>`<td>${s}</td>`).join('')}</tr>`;
+            html += `<tr><td>海星</td>${stars.map(s=>`<td>${s}</td>`).join('')}</tr>`;
+            
+            scores = scores.map((s,i) => s + foss[i] + stars[i]);
+            html += `<tr style="font-weight:bold; background:#e3f2fd;"><td>总分</td>${scores.map(s=>`<td>${s}</td>`).join('')}</tr>`;
+            html += `</table>`;
+
+            let max = Math.max(...scores);
+            let winners = players.filter((p,i) => scores[i] === max);
+            let wText = "";
+            if(winners.length === 1) wText = winners[0].isHuman ? "🎉 你赢了!" : `💻 电脑 ${winners[0].id} 获胜`;
+            else {
+                let tieS = winners.map(p => {
+                    let m = 0;
+                    for(let r=0; r<7; r++) for(let c=0; c<7; c++) 
+                        if(p.grid[r][c]>0 && (r===sunToken.s || c===sunToken.c)) m += p.grid[r][c];
+                    return m;
+                });
+                let maxT = Math.max(...tieS);
+                let tieW = winners.filter((p,i) => tieS[i] === maxT);
+                wText = tieW[0].isHuman ? "🎉 你赢了 (平局决胜)" : `💻 电脑 ${tieW[0].id} 获胜 (平局决胜)`;
+            }
+
+            document.getElementById('score-content').innerHTML = `<h3 style="color:#E91E63;">${wText}</h3>` + html;
+        }
+
+        function scoreCat(scores, idx, type) {
+            let counts = players.map(p => {
+                let sum = 0;
+                if(type === 'shape') {
+                    sum = p.grid[idx].reduce((a,b)=>a+b,0);
+                    p.cards.forEach(c => { if(c.type==='shape' && c.val===idx) sum++; });
+                } else {
+                    for(let r=0; r<7; r++) sum += p.grid[r][idx];
+                    p.cards.forEach(c => { if(c.type==='color' && c.val===idx) sum++; });
+                }
+                return sum;
+            });
+            let max = Math.max(...counts);
+            if(max === 0) return;
+            let firsts = counts.map((c,i)=>c===max?i:-1).filter(i=>i!==-1);
+            if(firsts.length > 1) firsts.forEach(i => scores[i]+=2);
+            else {
+                scores[firsts[0]] += 3;
+                let uniq = [...new Set(counts)].sort((a,b)=>b-a);
+                if(uniq.length > 1 && uniq[1] > 0) {
+                    let seconds = counts.map((c,i)=>c===uniq[1]?i:-1).filter(i=>i!==-1);
+                    seconds.forEach(i => scores[i]+=1);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
